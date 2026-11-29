@@ -17,6 +17,7 @@
 - Free RFC2047 input buffers during iconv conversion.
 - Avoid overlapping copies in rfc2047_decode.
 - Sanitize header values written to the m_inmail database.
+- Quote shell expansions in lbdb-fetchaddr.
 
 ## [0.57] - 2026-01-10
 

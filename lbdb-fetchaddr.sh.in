@@ -24,14 +24,18 @@ umask 077
 prefix=@prefix@
 exec_prefix=@exec_prefix@
 dotlock=@DOTLOCK@
-[ -n "$USE_LOCAL_LIB" ] && [ -x $USE_LOCAL_LIB/lbdb_dotlock ] && dotlock=$USE_LOCAL_LIB/lbdb_dotlock
-fetchaddr=${USE_LOCAL_LIB:-@libexecdir@}/fetchaddr
+if [ -n "$USE_LOCAL_LIB" ] && [ -x "$USE_LOCAL_LIB/lbdb_dotlock" ]; then
+  dotlock="$USE_LOCAL_LIB/lbdb_dotlock"
+fi
+fetchaddr="${USE_LOCAL_LIB:-@libexecdir@}/fetchaddr"
 
-db=${XDG_DATA_HOME:-$HOME/.local/share}/lbdb/m_inmail.db
-[ -f $HOME/.lbdb/m_inmail.utf-8 ] && db=$HOME/.lbdb/m_inmail.utf-8
+db="${XDG_DATA_HOME:-$HOME/.local/share}/lbdb/m_inmail.db"
+[ -f "$HOME/.lbdb/m_inmail.utf-8" ] && db="$HOME/.lbdb/m_inmail.utf-8"
 
 datefmt='%Y-%m-%d %H:%M'
-additional_param=""
+hdrlist=""
+charset=""
+create_real_name=0
 
 usage() {
     echo "Usage: $0 [OPTIONS]"
@@ -70,14 +74,14 @@ do
 	if [ $# -gt 1 ]
 	then
 	    shift
-	    hdrlist="-x $1"
+	    hdrlist="$1"
 	fi
 	;;
     -c)
 	if [ $# -gt 1 ]
 	then
 	    shift
-	    charset="-c $1"
+	    charset="$1"
 	fi
 	;;
     -f)
@@ -88,7 +92,7 @@ do
 	fi
 	;;
     -a)
-	additional_param="$additional_param $1"
+	create_real_name=1
 	;;
     *)
 	if [ $# -eq 1 ]
@@ -124,7 +128,7 @@ if [ ! -f "$db" ]; then
   fi
 fi
 
-if $dotlock -r 10 -f "$db"
+if "$dotlock" -r 10 -f "$db"
 then
   : # okay, do nothing
 else
@@ -132,11 +136,22 @@ else
   exit 1
 fi
 
-if $fetchaddr $additional_param -d "$datefmt" $hdrlist $charset >> "$db"
+set -- -d "$datefmt"
+if [ "$create_real_name" = 1 ]; then
+  set -- "$@" -a
+fi
+if [ -n "$hdrlist" ]; then
+  set -- "$@" -x "$hdrlist"
+fi
+if [ -n "$charset" ]; then
+  set -- "$@" -c "$charset"
+fi
+
+if "$fetchaddr" "$@" >> "$db"
 then
   touch "$db.dirty"
 fi
 # drop unused stdin
 cat > /dev/null
 
-$dotlock -u "$db"
+"$dotlock" -u "$db"
