@@ -1,0 +1,29 @@
+dnl Copyright (c) 2026 Roland Rosenfeld <roland@spinnaker.de>
+dnl
+dnl This program is free software; you can redistribute it and/or modify
+dnl it under the terms of the GNU General Public License as published by
+dnl the Free Software Foundation; either version 2, or (at your option)
+dnl any later version.
+dnl
+dnl This program is distributed in the hope that it will be useful,
+dnl but WITHOUT ANY WARRANTY; without even the implied warranty of
+dnl MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+dnl GNU General Public License for more details.
+dnl
+dnl You should have received a copy of the GNU General Public License along
+dnl with this program; if not, see <https://www.gnu.org/licenses/>.
+
+AT_BANNER([lbdb-fetchaddr security regressions])
+
+AT_SETUP([fetchaddr survives high-bit RFC2047 QP])
+AT_CHECK([
+test -n "$FETCHADDR" && test -x "$FETCHADDR" || exit 77
+printf 'From: =?utf-8?Q?=\377?= <x@example.com>\n\nbody\n' > mail
+if "$FETCHADDR" -d 'NO DATE' < mail >out 2>err; then
+  rc=0
+else
+  rc=$?
+fi
+test "$rc" -lt 128
+], [0], [ignore], [ignore])
+AT_CLEANUP

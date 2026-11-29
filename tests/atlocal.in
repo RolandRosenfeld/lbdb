@@ -24,3 +24,7 @@ else
 fi
 
 PACKAGE_VERSION="@PACKAGE_VERSION@"
+
+# Use the build-tree binary unless the test target selected another one.
+: "${FETCHADDR:=$abs_top_builddir/fetchaddr}"
+export FETCHADDR
