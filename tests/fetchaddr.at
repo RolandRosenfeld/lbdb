@@ -84,3 +84,15 @@ printf 'From: =?utf-8?Q?a?=xxxxxxxxxxxxxxxxxxxx=?utf-8?Q?b?= <x@example.com>\n\n
 check_fetchaddr mail-overlap
 ], [0], [ignore], [ignore])
 AT_CLEANUP
+
+AT_SETUP([fetchaddr does not expand USE_LOCAL_LIB as shell code])
+AT_CHECK([
+command -v lbdb-fetchaddr >/dev/null 2>&1 || exit 77
+printf '#!/bin/sh\ntouch pwned\n' > marker
+chmod +x marker
+printf 'From: a@example.com\n\nbody\n' > mail
+USE_LOCAL_LIB='/bin/sh -c ./marker ;' \
+  lbdb-fetchaddr -f inj.db -d 'NO DATE' < mail >/dev/null 2>&1 || :
+test ! -e pwned
+], [0], [ignore], [ignore])
+AT_CLEANUP
