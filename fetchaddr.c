@@ -39,6 +39,8 @@
 #define MAXHDRS 21
  /* max personal length in bytes */
 #define MAX_PERSONAL_LENGTH 70
+/* upper bound for a single accumulated header value */
+#define MAX_HEADER_LENGTH (1024 * 1024)
 struct header
 {
   char *tag;
@@ -110,8 +112,7 @@ int writeout(struct header *h, const char *datefmt,
       if(p->personal)
 	FREE(p->personal);
       p->personal = safe_strdup(p->mailbox);
-      c=strchr(p->personal, '@');
-      if (c)
+      if(p->personal && (c=strchr(p->personal, '@')))
 	*c='\0';
     }
     if(!p->group && p->mailbox && *p->mailbox && p->personal)
@@ -123,9 +124,14 @@ int writeout(struct header *h, const char *datefmt,
 
       if ((c=strchr(p->mailbox,'@')))
 	for(c++; *c; c++)
-	  *c=tolower(*c);
+	  *c=tolower((unsigned char)*c);
 
-      strftime(timebuf, sizeof(timebuf), datefmt, localtime(&timep));
+      {
+	struct tm *lt = localtime(&timep);
+
+	if(!lt || strftime(timebuf, sizeof(timebuf), datefmt, lt) == 0)
+	  timebuf[0] = '\0';
+      }
       print_db_field(p->mailbox);
       fputc('\t', out);
       print_db_field(p->personal && *p->personal ?
@@ -243,12 +249,23 @@ int main(int argc, char* argv[])
 
     if(cur_hdr && (partial || *buff == ' ' || *buff == '\t'))
     {
-      size_t nl = cur_hdr->len + strlen(buff);
-      
-      safe_realloc((void **) &cur_hdr->value, nl + 1);
-      strcpy(cur_hdr->value + cur_hdr->len, buff);
-      cur_hdr->len = nl;
-      chop(cur_hdr);
+      size_t blen = strlen(buff);
+
+      if (cur_hdr->len >= MAX_HEADER_LENGTH)
+	blen = 0;
+      else if (blen > MAX_HEADER_LENGTH - cur_hdr->len)
+	blen = MAX_HEADER_LENGTH - cur_hdr->len;
+
+      if (blen > 0)
+      {
+	size_t nl = cur_hdr->len + blen;
+
+	safe_realloc((void **) &cur_hdr->value, nl + 1);
+	memcpy(cur_hdr->value + cur_hdr->len, buff, blen);
+	cur_hdr->value[nl] = '\0';
+	cur_hdr->len = nl;
+	chop(cur_hdr);
+      }
     }
     else if(!partial && *buff != ' ' && *buff != '\t')
     {
@@ -267,10 +284,9 @@ int main(int argc, char* argv[])
       {
 	safe_free(&cur_hdr->value);
 	cur_hdr->value = safe_strdup(buff + cur_hdr->taglen);
-	if (cur_hdr->value) {
-	  cur_hdr->len = strlen(cur_hdr->value);
+	cur_hdr->len = cur_hdr->value ? strlen(cur_hdr->value) : 0;
+	if (cur_hdr->value)
 	  chop(cur_hdr);
-	}
       }
     }
     

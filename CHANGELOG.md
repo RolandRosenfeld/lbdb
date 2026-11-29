@@ -19,6 +19,7 @@
 - Sanitize header values written to the m_inmail database.
 - Quote shell expansions in lbdb-fetchaddr.
 - Write the database without following symlinks.
+- Bound header accumulation and harden fetchaddr helpers.
 
 ## [0.57] - 2026-01-10
 
