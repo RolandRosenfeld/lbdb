@@ -23,10 +23,18 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "helpers.h"
 #include "rfc822.h"
 #include "rfc2047.h"
+
+#ifndef O_NOFOLLOW
+#define O_NOFOLLOW 0
+#endif
 
 #define MAXHDRS 21
  /* max personal length in bytes */
@@ -55,6 +63,8 @@ void chop(struct header *cur)
     cur->value[--cur->len] = '\0';
 }
 
+static FILE *out;
+
 /*
  * Print a value for the tab-separated m_inmail database.  Header values
  * are attacker controlled, so tabs, newlines and other control characters
@@ -67,11 +77,11 @@ static void print_db_field(const char *s)
   for(; *p; p++)
   {
     if(*p == '\t' || *p == '\n' || *p == '\r')
-      putchar(' ');
+      fputc(' ', out);
     else if(*p < 0x20 || *p == 0x7f)
-      putchar('?');
+      fputc('?', out);
     else
-      putchar(*p);
+      fputc(*p, out);
   }
 }
 
@@ -117,12 +127,12 @@ int writeout(struct header *h, const char *datefmt,
 
       strftime(timebuf, sizeof(timebuf), datefmt, localtime(&timep));
       print_db_field(p->mailbox);
-      putchar('\t');
+      fputc('\t', out);
       print_db_field(p->personal && *p->personal ?
 		     p->personal : "no realname given");
-      putchar('\t');
+      fputc('\t', out);
       print_db_field(timebuf);
-      putchar('\n');
+      fputc('\n', out);
 
       rv = 1;
     }
@@ -142,6 +152,7 @@ int main(int argc, char* argv[])
   struct header *cur_hdr = NULL;
   char *datefmt = NULL;
   char *headerlist = NULL;
+  char *outfile = NULL;
   char *fieldname, *next;
   char create_real_name = 0;
 #ifdef HAVE_ICONV
@@ -162,10 +173,37 @@ int main(int argc, char* argv[])
 #endif
       } else if (!strcmp (argv[i], "-a")) {
 	create_real_name = 1;
+      } else if (!strcmp (argv[i], "-o") && i+1 < argc) {
+	outfile = argv[++i];
       } else {
 	fprintf (stderr, "%s: `%s' wrong parameter\n", argv[0], argv[i]);
       }
       i++;
+    }
+  }
+
+  out = stdout;
+  if (outfile) {
+    int fd;
+    struct stat st;
+
+    fd = open (outfile, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW, 0600);
+    if (fd < 0) {
+      fprintf (stderr, "%s: cannot open `%s': %s\n",
+	       argv[0], outfile, strerror (errno));
+      return 1;
+    }
+    if (fstat (fd, &st) != 0 || !S_ISREG (st.st_mode)) {
+      fprintf (stderr, "%s: `%s' is not a regular file\n", argv[0], outfile);
+      close (fd);
+      return 1;
+    }
+    out = fdopen (fd, "a");
+    if (!out) {
+      fprintf (stderr, "%s: cannot open `%s': %s\n",
+	       argv[0], outfile, strerror (errno));
+      close (fd);
+      return 1;
     }
   }
 

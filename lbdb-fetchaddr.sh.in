@@ -112,20 +112,20 @@ done
 
 
 
-if [ ! -f "$db" ]; then
-  dbdir=$(dirname "$db")
+dbdir=$(dirname "$db")
+if [ ! -d "$dbdir" ]; then
+  mkdir -p "$dbdir"
   if [ ! -d "$dbdir" ]; then
-    mkdir -p "$dbdir"
-    if [ ! -d "$dbdir" ]; then
-      echo "Can't create $dbdir" >&2
-      exit 1
-    fi
-  fi
-  touch "$db"
-  if [ ! -f "$db" ]; then
-    echo "Can't create $db" >&2
+    echo "Can't create $dbdir" >&2
     exit 1
   fi
+fi
+
+# Create the database without following symlinks.  noclobber gives us
+# O_CREAT|O_EXCL semantics; the actual append is done by fetchaddr -o,
+# which also refuses symlinks and non-regular files.
+if [ ! -e "$db" ]; then
+  ( umask 077; set -C; : > "$db" ) || :
 fi
 
 if "$dotlock" -r 10 -f "$db"
@@ -147,9 +147,11 @@ if [ -n "$charset" ]; then
   set -- "$@" -c "$charset"
 fi
 
-if "$fetchaddr" "$@" >> "$db"
+if "$fetchaddr" "$@" -o "$db"
 then
-  touch "$db.dirty"
+  if [ ! -L "$db.dirty" ]; then
+    touch "$db.dirty"
+  fi
 fi
 # drop unused stdin
 cat > /dev/null

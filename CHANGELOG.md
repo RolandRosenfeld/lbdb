@@ -18,6 +18,7 @@
 - Avoid overlapping copies in rfc2047_decode.
 - Sanitize header values written to the m_inmail database.
 - Quote shell expansions in lbdb-fetchaddr.
+- Write the database without following symlinks.
 
 ## [0.57] - 2026-01-10
 
