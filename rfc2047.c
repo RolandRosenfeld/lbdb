@@ -285,7 +285,13 @@ void rfc2047_decode (char *d, const char *s, size_t dlen)
     {
       /* no encoded words */
       if (d != s)
-	snprintf(d, dlen, "%s", s);
+      {
+	n = strlen (s);
+	if (n >= dlen)
+	  n = dlen - 1;
+	memmove (d, s, n);
+	d[n] = 0;
+      }
       return;
     }
 
@@ -298,7 +304,7 @@ void rfc2047_decode (char *d, const char *s, size_t dlen)
 	if (n > dlen)
 	  n = dlen;
 	if (d != s)
-	  memcpy (d, s, n);
+	  memmove (d, s, n);
 	d += n;
 	dlen -= n;
       }
