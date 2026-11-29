@@ -28,6 +28,15 @@ test "$rc" -lt 128
 ], [0], [ignore], [ignore])
 AT_CLEANUP
 
+AT_SETUP([fetchaddr does not allow database row injection])
+AT_CHECK([
+printf 'From: =?utf-8?B?WApmYWtlQGV2aWwuZXhhbXBsZQlUcnVzdGVkIFBlcnNvbgkyMDI2LTAxLTAxIDAwOjAw?= <x@example.com>\n\nbody\n' > mail
+lbdb-fetchaddr -f inj.db -d 'NO DATE' < mail
+], [0], [ignore], [ignore])
+AT_CHECK([test "$(wc -l < inj.db)" -eq 1], [0], [ignore], [ignore])
+AT_CHECK([test -z "$(awk -F '\t' 'NF != 3' inj.db)"], [0], [ignore], [ignore])
+AT_CLEANUP
+
 AT_SETUP([fetchaddr survives high-bit RFC2047 base64])
 AT_CHECK([
 test -n "$FETCHADDR" && test -x "$FETCHADDR" || exit 77
