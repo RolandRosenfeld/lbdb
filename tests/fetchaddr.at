@@ -49,3 +49,38 @@ fi
 test "$rc" -lt 128
 ], [0], [ignore], [ignore])
 AT_CLEANUP
+
+AT_SETUP([fetchaddr passes sanitizer regressions])
+AT_CHECK([
+: "${CC:=cc}"
+command -v "$CC" >/dev/null 2>&1 || exit 77
+printf 'int main(void) { return 0; }\n' > conftest.c
+"$CC" -fsanitize=address,undefined -o conftest conftest.c >/dev/null 2>&1 || exit 77
+"$CC" -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \
+    -o fetchaddr-asan \
+    "$abs_top_srcdir/fetchaddr.c" "$abs_top_srcdir/rfc822.c" \
+    "$abs_top_srcdir/rfc2047.c" "$abs_top_srcdir/helpers.c" \
+    >/dev/null 2>&1 || exit 77
+
+check_fetchaddr()
+{
+  if ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 \
+       ./fetchaddr-asan -d 'NO DATE' < "$1" >out 2>err; then
+    rc=0
+  else
+    rc=$?
+  fi
+  if grep -Eq 'AddressSanitizer|runtime error:' err; then
+    cat err
+    return 1
+  fi
+  test "$rc" -lt 128
+}
+
+printf 'From: =?utf-8?B?ABC?= <x@example.com>\n\nbody\n' > mail-oob
+check_fetchaddr mail-oob
+
+printf 'From: =?utf-8?Q?a?=xxxxxxxxxxxxxxxxxxxx=?utf-8?Q?b?= <x@example.com>\n\nbody\n' > mail-overlap
+check_fetchaddr mail-overlap
+], [0], [ignore], [ignore])
+AT_CLEANUP
