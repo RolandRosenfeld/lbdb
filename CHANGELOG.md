@@ -11,6 +11,10 @@
 
 - Add tests for fetchaddr.
 
+### Fixed
+
+- Fix out-of-bounds reads in RFC2047 decoding of malformed encoded words.
+
 ## [0.57] - 2026-01-10
 
 ### Changed

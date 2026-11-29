@@ -69,21 +69,32 @@ int Index_64[128] = {
 #define IsPrint(c) (isprint((unsigned char)(c)) || \
 	((unsigned char)(c) >= 0xa0))
 
-#define hexval(c) Index_hex[(unsigned int)(c)]
-#define base64val(c) Index_64[(unsigned int)(c)]
+static int hexval(unsigned char c)
+{
+  return c < 128 ? Index_hex[c] : -1;
+}
+
+static int base64val(unsigned char c)
+{
+  return c < 128 ? Index_64[c] : -1;
+}
 
 static int rfc2047_decode_word (char *d, const char *s, size_t dlen)
 {
   char *p = safe_strdup (s);
   char *pp = p;
-  char *pd = d;
+  char *tmp = safe_malloc (dlen + 1);
+  char *pd = tmp;
   size_t len = dlen;
   int enc = 0, filter = 0, count = 0, c1, c2, c3, c4;
+  int ret = 0;
 #ifdef HAVE_ICONV
-  char *fromcharset;
+  char *fromcharset = NULL;
   iconv_t cd;
   size_t in;
 #endif
+
+  tmp[0] = '\0';
 
   while ((pp = strtok (pp, "?")) != NULL)
   {
@@ -100,12 +111,15 @@ static int rfc2047_decode_word (char *d, const char *s, size_t dlen)
 	}
 	break;
       case 3:
-	if (toupper (*pp) == 'Q')
+	if (toupper ((unsigned char) *pp) == 'Q')
 	  enc = ENCQUOTEDPRINTABLE;
-	else if (toupper (*pp) == 'B')
+	else if (toupper ((unsigned char) *pp) == 'B')
 	  enc = ENCBASE64;
 	else
-	  return (-1);
+	{
+	  ret = -1;
+	  goto cleanup;
+	}
 	break;
       case 4:
 	if (enc == ENCQUOTEDPRINTABLE)
@@ -119,9 +133,21 @@ static int rfc2047_decode_word (char *d, const char *s, size_t dlen)
 	    }
 	    else if (*pp == '=')
 	    {
-	      *pd++ = (hexval(pp[1]) << 4) | hexval(pp[2]);
-	      len--;
-	      pp += 2;
+	      int hi, lo;
+
+	      if (pp[1] == '\0' || pp[2] == '\0' ||
+		  (hi = hexval ((unsigned char) pp[1])) < 0 ||
+		  (lo = hexval ((unsigned char) pp[2])) < 0)
+	      {
+		*pd++ = '?';
+		len--;
+	      }
+	      else
+	      {
+		*pd++ = (hi << 4) | lo;
+		len--;
+		pp += 2;
+	      }
 	    }
 	    else
 	    {
@@ -136,22 +162,37 @@ static int rfc2047_decode_word (char *d, const char *s, size_t dlen)
 	{
 	  while (*pp && len > 0)
 	  {
-	    c1 = base64val(pp[0]);
-	    c2 = base64val(pp[1]);
+	    c1 = base64val ((unsigned char) pp[0]);
+	    c2 = pp[1] ? base64val ((unsigned char) pp[1]) : -1;
+	    if (c1 < 0 || c2 < 0)
+	    {
+	      ret = -1;
+	      goto cleanup;
+	    }
 	    *pd++ = (c1 << 2) | ((c2 >> 4) & 0x3);
 	    if (--len == 0) break;
 
-	    if (pp[2] == '=') break;
+	    if (pp[2] == '=' || pp[2] == '\0') break;
 
-	    c3 = base64val(pp[2]);
+	    c3 = base64val ((unsigned char) pp[2]);
+	    if (c3 < 0)
+	    {
+	      ret = -1;
+	      goto cleanup;
+	    }
 	    *pd++ = ((c2 & 0xf) << 4) | ((c3 >> 2) & 0xf);
 	    if (--len == 0)
 	      break;
 
-	    if (pp[3] == '=')
+	    if (pp[3] == '=' || pp[3] == '\0')
 	      break;
 
-	    c4 = base64val(pp[3]);
+	    c4 = base64val ((unsigned char) pp[3]);
+	    if (c4 < 0)
+	    {
+	      ret = -1;
+	      goto cleanup;
+	    }
 	    *pd++ = ((c3 & 0x3) << 6) | c4;
 	    if (--len == 0)
 	      break;
@@ -164,7 +205,14 @@ static int rfc2047_decode_word (char *d, const char *s, size_t dlen)
     }
     pp = 0;
   }
-  safe_free (&p);
+  {
+    size_t n = strlen (tmp);
+
+    if (n > dlen)
+      n = dlen;
+    memmove (d, tmp, n);
+    d[n] = 0;
+  }
   if (filter)
   {
 #ifdef HAVE_ICONV
@@ -191,6 +239,9 @@ static int rfc2047_decode_word (char *d, const char *s, size_t dlen)
 	if (errno == E2BIG)
 	  break;
 
+	if (len == 0 || in == 0)
+	  break;
+
 	*pd = '?';
 	pp++;
 	in--;
@@ -201,10 +252,15 @@ static int rfc2047_decode_word (char *d, const char *s, size_t dlen)
       iconv_close (cd);
       safe_free (&p);
     }
-    safe_free (&fromcharset);
 #endif
   }
-  return (0);
+cleanup:
+  safe_free (&p);
+  safe_free (&tmp);
+#ifdef HAVE_ICONV
+  safe_free (&fromcharset);
+#endif
+  return ret;
 }
 
 /* try to decode anything that looks like a valid RFC2047 encoded
@@ -215,6 +271,7 @@ void rfc2047_decode (char *d, const char *s, size_t dlen)
   const char *p, *q;
   size_t n;
   int found_encoded = 0;
+  int rc;
 
   dlen--; /* save room for the terminal nul */
 
@@ -246,10 +303,23 @@ void rfc2047_decode (char *d, const char *s, size_t dlen)
       }
     }
 
-    rfc2047_decode_word (d, p, dlen);
+    rc = rfc2047_decode_word (d, p, dlen);
     found_encoded = 1;
+    if (rc == -1)
+    {
+      /* could not decode word, fall back to displaying the raw string */
+      n = (size_t) (q + 2 - p);
+      if (n > dlen)
+	n = dlen;
+      memmove (d, p, n);
+      /* If the word is copied in place, d+n is the first character after
+       * the encoded word and must not be overwritten yet. */
+      if (d != p)
+	d[n] = 0;
+    }
+    else
+      n = strlen (d);
     s = q + 2;
-    n = strlen (d);
     dlen -= n;
     d += n;
   }
