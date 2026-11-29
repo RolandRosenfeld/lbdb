@@ -107,3 +107,19 @@ lbdb-fetchaddr -f link.db -d 'NO DATE' < mail >/dev/null 2>&1 || :
 test "$(cat victim)" = original
 ], [0], [ignore], [ignore])
 AT_CLEANUP
+
+AT_SETUP([fetchaddr does not read uninitialized header memory])
+AT_CHECK([
+test -n "$FETCHADDR" && test -x "$FETCHADDR" || exit 77
+command -v valgrind >/dev/null 2>&1 || exit 77
+printf 'From: SECRETSECRET\nFrom:\000AAAA\nBBBB\n\nbody\n' > mail
+if valgrind --quiet --error-exitcode=99 \
+     "$FETCHADDR" -d 'NO DATE' < mail >out 2>err; then
+  rc=0
+else
+  rc=$?
+fi
+cat err
+test "$rc" -eq 0 || test "$rc" -eq 1
+], [0], [ignore], [ignore])
+AT_CLEANUP
