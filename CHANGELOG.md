@@ -16,6 +16,7 @@
 - Fix out-of-bounds reads in RFC2047 decoding of malformed encoded words.
 - Free RFC2047 input buffers during iconv conversion.
 - Avoid overlapping copies in rfc2047_decode.
+- Sanitize header values written to the m_inmail database.
 
 ## [0.57] - 2026-01-10
 

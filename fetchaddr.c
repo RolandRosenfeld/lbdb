@@ -55,6 +55,26 @@ void chop(struct header *cur)
     cur->value[--cur->len] = '\0';
 }
 
+/*
+ * Print a value for the tab-separated m_inmail database.  Header values
+ * are attacker controlled, so tabs, newlines and other control characters
+ * must never reach the database: they would create extra fields or rows.
+ */
+static void print_db_field(const char *s)
+{
+  const unsigned char *p = (const unsigned char *) s;
+
+  for(; *p; p++)
+  {
+    if(*p == '\t' || *p == '\n' || *p == '\r')
+      putchar(' ');
+    else if(*p < 0x20 || *p == 0x7f)
+      putchar('?');
+    else
+      putchar(*p);
+  }
+}
+
 int writeout(struct header *h, const char *datefmt, 
 	     unsigned char create_real_name)
 {
@@ -96,8 +116,13 @@ int writeout(struct header *h, const char *datefmt,
 	  *c=tolower(*c);
 
       strftime(timebuf, sizeof(timebuf), datefmt, localtime(&timep));
-      printf("%s\t%s\t%s\n", p->mailbox, p->personal && *p->personal ? 
-	     p->personal : "no realname given", timebuf);
+      print_db_field(p->mailbox);
+      putchar('\t');
+      print_db_field(p->personal && *p->personal ?
+		     p->personal : "no realname given");
+      putchar('\t');
+      print_db_field(timebuf);
+      putchar('\n');
 
       rv = 1;
     }
