@@ -27,3 +27,16 @@ fi
 test "$rc" -lt 128
 ], [0], [ignore], [ignore])
 AT_CLEANUP
+
+AT_SETUP([fetchaddr survives high-bit RFC2047 base64])
+AT_CHECK([
+test -n "$FETCHADDR" && test -x "$FETCHADDR" || exit 77
+printf 'From: =?utf-8?B?\377AAA?= <x@example.com>\n\nbody\n' > mail
+if "$FETCHADDR" -d 'NO DATE' < mail >out 2>err; then
+  rc=0
+else
+  rc=$?
+fi
+test "$rc" -lt 128
+], [0], [ignore], [ignore])
+AT_CLEANUP
