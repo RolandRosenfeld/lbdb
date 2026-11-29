@@ -96,3 +96,14 @@ USE_LOCAL_LIB='/bin/sh -c ./marker ;' \
 test ! -e pwned
 ], [0], [ignore], [ignore])
 AT_CLEANUP
+
+AT_SETUP([fetchaddr does not follow database symlinks])
+AT_CHECK([
+command -v lbdb-fetchaddr >/dev/null 2>&1 || exit 77
+printf 'original\n' > victim
+ln -s victim link.db
+printf 'From: A <a@example.com>\n\nbody\n' > mail
+lbdb-fetchaddr -f link.db -d 'NO DATE' < mail >/dev/null 2>&1 || :
+test "$(cat victim)" = original
+], [0], [ignore], [ignore])
+AT_CLEANUP
