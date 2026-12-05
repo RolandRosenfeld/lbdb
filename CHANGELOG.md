@@ -7,6 +7,10 @@
 - Update github build and test pipeline.
 - Use installed binaries and modules in testinstalled.
 
+### Added
+
+- Add tests for fetchaddr.
+
 ## [0.57] - 2026-01-10
 
 ### Changed
