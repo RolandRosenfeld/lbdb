@@ -228,6 +228,7 @@ static int rfc2047_decode_word (char *d, const char *s, size_t dlen)
       }
 #ifdef HAVE_ICONV
     } else {
+      safe_free (&p);
       p = safe_strdup (d);
       pp = p;
       in = strlen (d) + 1;
