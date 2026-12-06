@@ -5,6 +5,7 @@
 ### Changed
 
 - Install Valgrind in the GitHub build workflow.
+- Update GitHub Actions to Node.js 24-compatible versions.
 
 ## [0.58] - 2026-12-06
 
