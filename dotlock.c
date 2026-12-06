@@ -404,6 +404,7 @@ dotlock_lock (const char *realpath)
   char nfslockfile[_POSIX_PATH_MAX + LONG_STRING];
   size_t prev_size = 0;
   int fd;
+  int link_result;
   int count = 0;
   int hard_count = 0;
   struct stat sb;
@@ -431,7 +432,9 @@ dotlock_lock (const char *realpath)
 
   while (hard_count++ < HARDMAXATTEMPTS)
   {
-    link (nfslockfile, lockfile);
+    /* The link count below is authoritative for NFS locking. */
+    link_result = link (nfslockfile, lockfile);
+    (void) link_result;
 
     if (stat (nfslockfile, &sb) != 0)
     {
