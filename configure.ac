@@ -14,7 +14,7 @@ dnl You should have received a copy of the GNU General Public License along
 dnl with this program; if not, see <https://www.gnu.org/licenses/>.
 
 AC_INIT([lbdb],
-	0.57,
+	0.58,
 	[roland@spinnaker.de],
 	[],
 	[https://www.spinnaker.de/lbdb/])
