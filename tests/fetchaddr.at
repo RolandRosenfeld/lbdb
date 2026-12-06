@@ -85,6 +85,26 @@ check_fetchaddr mail-overlap
 ], [0], [ignore], [ignore])
 AT_CLEANUP
 
+AT_SETUP([fetchaddr releases RFC2047 iconv buffers])
+AT_CHECK([
+test_fetchaddr="${FETCHADDR:-$abs_top_builddir/fetchaddr}"
+test -x "$test_fetchaddr" || exit 77
+command -v valgrind >/dev/null 2>&1 || exit 77
+printf 'From: =?iso-8859-1?Q?G=FCnther?= =?iso-8859-1?Q?Test?= <x@example.com>\n\nbody\n' > mail
+printf 'x@example.com\tG\303\274ntherTest\tNO DATE\n' > expected
+"$test_fetchaddr" -d 'NO DATE' < mail >out 2>err
+cmp -s expected out || exit 77
+if valgrind --quiet --leak-check=full --errors-for-leak-kinds=definite \
+     --error-exitcode=99 "$test_fetchaddr" -d 'NO DATE' < mail >out 2>err; then
+  rc=0
+else
+  rc=$?
+fi
+cat err
+test "$rc" -eq 0
+], [0], [ignore], [ignore])
+AT_CLEANUP
+
 AT_SETUP([fetchaddr does not expand USE_LOCAL_LIB as shell code])
 AT_CHECK([
 command -v lbdb-fetchaddr >/dev/null 2>&1 || exit 77
