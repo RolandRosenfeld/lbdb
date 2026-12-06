@@ -18,7 +18,8 @@ jobs:
             abook \
             maildir-utils \
             notmuch-addrlookup \
-            notmuch
+            notmuch \
+            valgrind
       - name: Configure
         run: ./configure
       - name: Build

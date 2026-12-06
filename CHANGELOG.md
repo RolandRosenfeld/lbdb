@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.59] - UNRELEASED
+
+### Changed
+
+- Install Valgrind in the GitHub build workflow.
+
 ## [0.58] - 2026-12-06
 
 ### Changed
