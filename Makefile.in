@@ -51,7 +51,8 @@ test: all test_perl
 	$(MAKE) -C tests check-local
 
 testinstalled:
-	$(MAKE) -C tests installcheck-local
+	$(MAKE) -C tests installcheck-local \
+		AUTOTEST_PATH= USE_LOCAL_LIB=
 
 test_perl:
 	[ "$(PERL)" = "no" ] || perl -wc nodelist2lbdb
@@ -197,4 +198,4 @@ Makefile: Makefile.in
 %.o: %.c
 	$(CC) $(CFLAGS) $(DEFS) -c $<
 
-.PHONY: test test_perl update-version
+.PHONY: test testinstalled test_perl update-version

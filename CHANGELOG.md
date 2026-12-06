@@ -5,6 +5,7 @@
 ### Changed
 
 - Update github build and test pipeline.
+- Use installed binaries and modules in testinstalled.
 
 ## [0.57] - 2026-01-10
 
